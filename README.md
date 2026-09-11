@@ -7,17 +7,16 @@ Libsodium bindings project uses libsodium c sources and libsodium.js to provide 
 
 ## Fork notice
 
-This is a fork of [ionspin/kotlin-multiplatform-libsodium](https://github.com/ionspin/kotlin-multiplatform-libsodium) by [Ugljesa Jovanovic](https://github.com/ionspin), created to add ESM support for Kotlin/JS.
+This is a fork of [ionspin/kotlin-multiplatform-libsodium](https://github.com/ionspin/kotlin-multiplatform-libsodium) by [Ugljesa Jovanovic](https://github.com/ionspin), kept in sync with upstream and published under the `cloud.nst` group for [nst.cloud](https://github.com/nst-cloud).
 
 ## Installation
 
-#### Snapshot builds
 ```kotlin
 repositories {
-    maven("https://central.sonatype.com/repository/maven-snapshots/")
+    mavenCentral()
 }
 
 dependencies {
-    implementation("cloud.nst:multiplatform-crypto-libsodium-bindings:0.9.6-SNAPSHOT")
+    implementation("cloud.nst:multiplatform-crypto-libsodium-bindings:0.9.7")
 }
 ```
