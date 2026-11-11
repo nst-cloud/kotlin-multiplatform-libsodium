@@ -1,12 +1,14 @@
 package com.ionspin.kotlin.crypto
 
 import ext.libsodium.com.ionspin.kotlin.crypto.JsSodiumInterface
-import ext.libsodium.com.ionspin.kotlin.crypto.JsSodiumInterfaceApi
 import ext.libsodium.com.ionspin.kotlin.crypto.JsSodiumLoader
 
 var sodiumLoaded: Boolean = false
 
-fun getSodium() : JsSodiumInterfaceApi = JsSodiumInterface
+internal var sodiumModule: JsSodiumInterface? = null
+
+fun getSodium() : JsSodiumInterface = sodiumModule
+    ?: throw IllegalStateException("Libsodium is not initialized, call LibsodiumInitializer.initialize() first")
 
 fun getSodiumLoaded() : Boolean = sodiumLoaded
 

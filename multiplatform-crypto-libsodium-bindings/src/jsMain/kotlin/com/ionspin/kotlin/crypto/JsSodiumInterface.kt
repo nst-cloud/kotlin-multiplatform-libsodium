@@ -3,19 +3,16 @@ package ext.libsodium.com.ionspin.kotlin.crypto
 
 import com.ionspin.kotlin.crypto.box.BoxKeyPair
 import org.khronos.webgl.Uint8Array
+import kotlin.js.Promise
 
 /**
  * Created by Ugljesa Jovanovic
  * ugljesa.jovanovic@ionspin.com
  * on 27-May-2020
  */
-// libsodium-wrappers-sumo's ESM build has exactly one export, `export default`, no named exports.
-// `external object` + `@JsModule` compiles to a namespace import, which against a default-export-only
-// ESM module yields only `{ default: ... }` - see the identical note on `LibsodiumSumoModule` in
-// libsodium.kt. `external interface` + a plain `external val` compiles to a default import instead,
-// matching this module's actual shape without changing anything at the CommonJS-target call sites.
-external interface JsSodiumInterfaceApi {
+external interface JsSodiumInterface {
 
+    val ready: Promise<dynamic>
 
     @JsName("crypto_generichash")
     fun crypto_generichash(hashLength: Int, inputMessage: Uint8Array, key: Uint8Array): Uint8Array
@@ -475,7 +472,3 @@ external interface JsSodiumInterfaceApi {
     //
     // ---- Ed25519 end ----
 }
-
-@JsModule("libsodium-wrappers-sumo")
-@JsNonModule
-external val JsSodiumInterface: JsSodiumInterfaceApi
