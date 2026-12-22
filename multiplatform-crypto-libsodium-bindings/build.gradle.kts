@@ -875,8 +875,8 @@ tasks.register("uploadStagedSnapshots") {
         PacedSnapshotUploader.upload(
             stagingDirectory = snapshotStagingDirectory,
             repositoryUrl = sonatypeSnapshots,
-            username = sonatypeUsername ?: sonatypeUsernameEnv ?: "",
-            password = sonatypePassword ?: sonatypePasswordEnv ?: "",
+            username = sonatypeUsername ?: "",
+            password = sonatypePassword ?: "",
             intervalMillis = (findProperty("snapshotUploadIntervalMillis") as String?)?.toLong() ?: 1000,
             log = { logger.lifecycle(it) }
         )
