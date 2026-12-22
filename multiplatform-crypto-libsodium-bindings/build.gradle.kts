@@ -814,7 +814,7 @@ publishing {
         pom {
             name.set("Kotlin Multiplatform Crypto")
             description.set("Kotlin Multiplatform Libsodium Wrapper")
-            url.set("https://github.com/ionspin/kotlin-multiplatform-crypto")
+            url.set("https://github.com/nst-cloud/kotlin-multiplatform-libsodium")
             licenses {
                 license {
                     name.set("The Apache License, Version 2.0")
@@ -823,15 +823,15 @@ publishing {
             }
             developers {
                 developer {
-                    id.set("ionspin")
-                    name.set("Ugljesa Jovanovic")
-                    email.set("opensource@ionspin.com")
+                    id.set("nst-cloud")
+                    name.set("nst.cloud")
+                    url.set("https://github.com/nst-cloud")
                 }
             }
             scm {
-                url.set("https://github.com/ionspin/kotlin-multiplatform-libsodium")
-                connection.set("scm:git:git://git@github.com:ionspin/kotlin-multiplatform-libsodium.git")
-                developerConnection.set("scm:git:ssh://git@github.com:ionspin/kotlin-multiplatform-libsodium.git")
+                url.set("https://github.com/nst-cloud/kotlin-multiplatform-libsodium")
+                connection.set("scm:git:https://github.com/nst-cloud/kotlin-multiplatform-libsodium.git")
+                developerConnection.set("scm:git:ssh://git@github.com/nst-cloud/kotlin-multiplatform-libsodium.git")
 
             }
 
