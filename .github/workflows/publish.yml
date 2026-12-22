@@ -50,7 +50,9 @@ jobs:
         run: ./gradlew :multiplatform-crypto-api:build
       - name: Build libsodium for linuxX64 and linuxArm64
         working-directory: sodiumWrapper
-        run: bash -e ./makeLinuxX86-64.sh
+        run: |
+          bash -e ./makeLinuxX86-64.sh
+          bash -e ./makeLinuxArm64.sh
       - name: Test
         run: >
           ./gradlew
@@ -130,18 +132,22 @@ jobs:
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ hashFiles('build.gradle.kts') }}
-      - uses: msys2/setup-msys2@v2
-        with:
-          msystem: MSYS
-          install: base-devel autotools
       - name: Download the Kotlin/Native toolchains
         run: ./gradlew :multiplatform-crypto-api:build
       - name: Build libsodium for mingwX64
-        shell: msys2 {0}
+        shell: C:\msys64\usr\bin\bash.exe -leo pipefail {0}
+        env:
+          MSYSTEM: MSYS
+          CHERE_INVOKING: '1'
         working-directory: sodiumWrapper
         run: |
+          pacman -S --needed --noconfirm base-devel autotools
           export KONAN="$(cygpath -u "$USERPROFILE")/.konan"
-          ./configureMingw64.sh
+          llvm=$(ls -d "$KONAN"/dependencies/llvm-*-windows-essentials-* | sort -V | tail -n 1)
+          sysroot=$(cygpath -m "$KONAN"/dependencies/msys2-mingw-w64-x86_64-*)
+          ./configureMingw64.sh --host=x86_64-w64-mingw32 --disable-shared \
+            CC="$llvm/bin/clang.exe --target=x86_64-w64-mingw32 --sysroot=$sysroot" \
+            AR="$llvm/bin/llvm-ar.exe" RANLIB="$llvm/bin/llvm-ar.exe s"
           make -j4 -C libsodium
           make -j4 -C libsodium install
       - name: Test
