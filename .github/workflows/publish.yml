@@ -1,0 +1,208 @@
+name: Publish to Maven Central
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: publish-maven-central
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  SIGNING_SECRET_KEY: ${{ secrets.SIGNING_SECRET_KEY }}
+  SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+
+jobs:
+  linux:
+    name: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Check the signing key and the version
+        run: |
+          if [ -z "$SIGNING_SECRET_KEY" ]; then
+            echo "::error::Secret SIGNING_SECRET_KEY is empty, Maven Central rejects unsigned releases"
+            exit 1
+          fi
+          if grep -q 'bindingsVersion = ".*SNAPSHOT"' buildSrc/src/main/kotlin/Deps.kt; then
+            echo "::error::ReleaseInfo.bindingsVersion is a snapshot, this workflow publishes releases only"
+            exit 1
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('build.gradle.kts') }}
+      - name: Install the libsodium build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake libtool
+      - name: Download the Kotlin/Native toolchains
+        run: ./gradlew :multiplatform-crypto-api:build
+      - name: Build libsodium for linuxX64 and linuxArm64
+        working-directory: sodiumWrapper
+        run: bash -e ./makeLinuxX86-64.sh
+      - name: Test
+        run: >
+          ./gradlew
+          :multiplatform-crypto-libsodium-bindings:jvmTest
+          :multiplatform-crypto-libsodium-bindings:linuxX64Test
+          :multiplatform-crypto-libsodium-bindings:jsNodeTest
+      - name: Stage the publications
+        run: |
+          tasks=()
+          for publication in KotlinMultiplatform Jvm Js AndroidRelease AndroidDebug LinuxX64 LinuxArm64; do
+            tasks+=(":multiplatform-crypto-libsodium-bindings:publish${publication}PublicationToSnapshotStagingRepository")
+          done
+          ./gradlew "${tasks[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maven-linux
+          path: multiplatform-crypto-libsodium-bindings/build/snapshot-staging
+          if-no-files-found: error
+
+  apple:
+    name: apple
+    needs: linux
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('build.gradle.kts') }}
+      - name: Install the libsodium build tools
+        run: brew install autoconf automake libtool
+      - name: Build libsodium for the Apple targets
+        working-directory: sodiumWrapper
+        run: bash -e ./makeMacosIosWatchosTvos.sh
+      - name: Test
+        run: ./gradlew :multiplatform-crypto-libsodium-bindings:macosArm64Test
+      - name: Stage the publications
+        run: |
+          tasks=()
+          for publication in IosX64 IosArm64 IosSimulatorArm64 MacosX64 MacosArm64 TvosX64 TvosArm64 \
+              TvosSimulatorArm64 WatchosArm32 WatchosArm64 WatchosSimulatorArm64; do
+            tasks+=(":multiplatform-crypto-libsodium-bindings:publish${publication}PublicationToSnapshotStagingRepository")
+          done
+          ./gradlew "${tasks[@]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maven-apple
+          path: multiplatform-crypto-libsodium-bindings/build/snapshot-staging
+          if-no-files-found: error
+
+  windows:
+    name: windows
+    needs: linux
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('build.gradle.kts') }}
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: MSYS
+          install: base-devel autotools
+      - name: Download the Kotlin/Native toolchains
+        run: ./gradlew :multiplatform-crypto-api:build
+      - name: Build libsodium for mingwX64
+        shell: msys2 {0}
+        working-directory: sodiumWrapper
+        run: |
+          export KONAN="$(cygpath -u "$USERPROFILE")/.konan"
+          ./configureMingw64.sh
+          make -j4 -C libsodium
+          make -j4 -C libsodium install
+      - name: Test
+        run: ./gradlew :multiplatform-crypto-libsodium-bindings:mingwX64Test
+      - name: Stage the publications
+        run: ./gradlew :multiplatform-crypto-libsodium-bindings:publishMingwX64PublicationToSnapshotStagingRepository
+      - uses: actions/upload-artifact@v4
+        with:
+          name: maven-windows
+          path: multiplatform-crypto-libsodium-bindings/build/snapshot-staging
+          if-no-files-found: error
+
+  upload:
+    name: upload
+    needs: [linux, apple, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: maven-*
+          path: staging
+          merge-multiple: true
+      - name: Bundle
+        working-directory: staging
+        run: |
+          find . -name 'maven-metadata.xml*' -delete
+          unsigned=$(find . -type f \( -name '*.jar' -o -name '*.pom' -o -name '*.module' -o -name '*.klib' \
+              -o -name '*.aar' -o -name '*.json' \) -exec sh -c 'test -f "$1.asc" || echo "$1"' _ {} \;)
+          if [ -n "$unsigned" ]; then
+            echo "::error::Unsigned files: $unsigned"
+            exit 1
+          fi
+          zip -r "$RUNNER_TEMP/bundle.zip" .
+      - name: Upload to Central Portal and wait for validation
+        env:
+          SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
+          SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
+        run: |
+          token=$(printf '%s:%s' "$SONATYPE_USERNAME" "$SONATYPE_PASSWORD" | base64 -w0)
+          echo "::add-mask::$token"
+          api=https://central.sonatype.com/api/v1/publisher
+          id=$(curl --fail-with-body -sS -X POST "$api/upload?publishingType=USER_MANAGED&name=$GITHUB_REPOSITORY_OWNER-$GITHUB_RUN_ID" \
+            -H "Authorization: Bearer $token" \
+            -F "bundle=@$RUNNER_TEMP/bundle.zip")
+          echo "Deployment $id" >> "$GITHUB_STEP_SUMMARY"
+          for _ in $(seq 120); do
+            status=$(curl --fail-with-body -sS -X POST "$api/status?id=$id" -H "Authorization: Bearer $token")
+            state=$(jq -r .deploymentState <<< "$status")
+            echo "$state"
+            case "$state" in
+              VALIDATED)
+                echo "Release it from https://central.sonatype.com/publishing/deployments" >> "$GITHUB_STEP_SUMMARY"
+                exit 0
+                ;;
+              FAILED)
+                jq .errors <<< "$status"
+                exit 1
+                ;;
+            esac
+            sleep 15
+          done
+          echo "::error::Deployment $id was not validated in time"
+          exit 1
