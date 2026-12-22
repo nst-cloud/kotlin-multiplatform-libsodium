@@ -35,8 +35,8 @@ object Versions {
 }
 
 object ReleaseInfo {
-    val group = "com.ionspin.kotlin"
-    val bindingsVersion = "0.9.7-SNAPSHOT"
+    val group = "cloud.nst"
+    val bindingsVersion = "0.9.7"
 }
 
 object Deps {
@@ -51,7 +51,7 @@ object Deps {
 
         val apiProject = ":multiplatform-crypto-api"
 
-        val libsodiumBindings = "com.ionspin.kotlin:multiplatform-crypto-libsodium-bindings:${Versions.sampleLibsodiumBindings}"
+        val libsodiumBindings = "${ReleaseInfo.group}:multiplatform-crypto-libsodium-bindings:${Versions.sampleLibsodiumBindings}"
 
         val kodein = "org.kodein.di:kodein-di:${Versions.kodeinVersion}"
     }
