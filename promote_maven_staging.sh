@@ -4,7 +4,7 @@
 
 set -e
 
-NAMESPACE="${SONATYPE_NAMESPACE:-com.ionspin.kotlin}"
+NAMESPACE="${SONATYPE_NAMESPACE:-cloud.nst}"
 LOCAL_PROPERTIES="$(dirname "$0")/local.properties"
 
 readLocalProperty() {
