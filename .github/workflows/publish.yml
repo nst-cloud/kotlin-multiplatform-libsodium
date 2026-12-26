@@ -75,8 +75,10 @@ jobs:
   apple:
     name: apple
     needs: linux
-    runs-on: macos-latest
-    timeout-minutes: 120
+    runs-on:
+      group: self-hosted-macos
+      labels: [self-hosted, macOS, X64]
+    timeout-minutes: 300
     steps:
       - uses: actions/checkout@v4
         with:
@@ -86,17 +88,39 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
-      - uses: actions/cache@v4
+      - name: Install the Android SDK if it is missing
+        run: |
+          sdk="${ANDROID_HOME:-/usr/local/share/android-commandlinetools}"
+          if [ ! -d "$sdk/platforms/android-31" ] || [ ! -d "$sdk/build-tools/35.0.0" ]; then
+            command -v sdkmanager || brew install --cask android-commandlinetools
+            yes | sdkmanager --sdk_root="$sdk" --licenses > /dev/null
+            sdkmanager --sdk_root="$sdk" "platform-tools" "platforms;android-31" "build-tools;35.0.0"
+          fi
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+      - name: Identify the libsodium build
+        id: libsodium
+        run: |
+          echo "source=$(git rev-parse HEAD:sodiumWrapper/libsodium)" >> "$GITHUB_OUTPUT"
+          echo "xcode=$(xcodebuild -version | tr -dc '[:alnum:].' )" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@v4
+        id: libsodium-cache
         with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('build.gradle.kts') }}
+          path: sodiumWrapper/static-*
+          key: apple-libsodium-${{ steps.libsodium.outputs.source }}-${{ steps.libsodium.outputs.xcode }}-${{ hashFiles('sodiumWrapper/makeMacosIosWatchosTvos.sh', 'sodiumWrapper/configureMacos64.sh') }}
       - name: Install the libsodium build tools
+        if: steps.libsodium-cache.outputs.cache-hit != 'true'
         run: brew install autoconf automake libtool
       - name: Build libsodium for the Apple targets
+        if: steps.libsodium-cache.outputs.cache-hit != 'true'
         working-directory: sodiumWrapper
         run: bash -e ./makeMacosIosWatchosTvos.sh
+      - uses: actions/cache/save@v4
+        if: steps.libsodium-cache.outputs.cache-hit != 'true'
+        with:
+          path: sodiumWrapper/static-*
+          key: ${{ steps.libsodium-cache.outputs.cache-primary-key }}
       - name: Test
-        run: ./gradlew :multiplatform-crypto-libsodium-bindings:macosArm64Test
+        run: ./gradlew :multiplatform-crypto-libsodium-bindings:macosX64Test
       - name: Stage the publications
         run: |
           tasks=()
@@ -110,6 +134,9 @@ jobs:
           name: maven-apple
           path: multiplatform-crypto-libsodium-bindings/build/snapshot-staging
           if-no-files-found: error
+      - name: Stop the Gradle daemons
+        if: always()
+        run: ./gradlew --stop
 
   windows:
     name: windows
